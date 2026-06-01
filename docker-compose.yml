@@ -1,0 +1,67 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: skillora_db
+    environment:
+      POSTGRES_USER: skillora_user
+      POSTGRES_PASSWORD: skillora_password
+      POSTGRES_DB: skillora_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillora_user -d skillora_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: skillora_backend
+    environment:
+      DATABASE_URL: postgresql://skillora_user:skillora_password@db:5432/skillora_db?schema=public
+      PORT: 5001
+      JWT_SECRET: super_secret_jwt_key_123
+      RAZORPAY_KEY_ID: rzp_test_RGJbfhsGalIzgh
+      RAZORPAY_KEY_SECRET: N2cX9F6zReoTye44t1I3Ovj5
+    ports:
+      - "5001:5001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  prisma-studio:
+    build:
+      context: ./backend
+    container_name: skillora_prisma_studio
+    environment:
+      DATABASE_URL: postgresql://skillora_user:skillora_password@db:5432/skillora_db?schema=public
+    ports:
+      - "5555:5555"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: npx prisma studio --port 5555 --hostname 0.0.0.0
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: skillora_frontend
+    # Not mapping port 80 to host to enforce traffic through nginx, but optional
+    depends_on:
+      - backend
+
+  nginx:
+    build:
+      context: ./nginx
+    container_name: skillora_nginx
+    ports:
+      - "3000:80"
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  pgdata:

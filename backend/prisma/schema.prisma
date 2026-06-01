@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("USER") // 'USER', 'ADMIN'
+  bio       String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  coursesTaught Course[]     @relation("InstructorCourses")
+  enrollments   Enrollment[]
+  progress      Progress[]
+  payments      Payment[]
+}
+
+model Payment {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  user            User     @relation(fields: [userId], references: [id])
+  courseId        Int
+  course          Course   @relation(fields: [courseId], references: [id])
+  amount          Float
+  razorpayOrderId String   @unique
+  razorpayPaymentId String?
+  status          String   @default("SUCCESS")
+  createdAt       DateTime @default(now())
+}
+
+model Course {
+  id             Int      @id @default(autoincrement())
+  title          String
+  description    String
+  category       String?
+  thumbnailUrl   String?
+  isPaid         Boolean  @default(false)
+  price          Float    @default(0)
+  instructorId   Int
+  instructor     User     @relation("InstructorCourses", fields: [instructorId], references: [id])
+  createdAt      DateTime @default(now())
+
+  enrollments Enrollment[]
+  lessons     Lesson[]
+  payments    Payment[]
+}
+
+model Lesson {
+  id         Int      @id @default(autoincrement())
+  courseId   Int
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title      String
+  videoUrl   String?
+  content    String?
+  orderIndex Int
+  
+  progress Progress[]
+}
+
+model Enrollment {
+  id         Int      @id @default(autoincrement())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  course     Course   @relation(fields: [courseId], references: [id])
+  courseId   Int
+  enrolledAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+model Progress {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  lessonId  Int
+  completed Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+}
